@@ -123,7 +123,6 @@ function App() {
       const updated = await refreshVotes(season);
       setNotice(`Voto confirmado para “${anime.title}”. Obrigado por participar!`);
       setActiveTab('ranking');
-      if (updated.some(vote => vote.mine)) setActiveTab('ranking');
     } catch (err) {
       if (err.message.includes('ALREADY_VOTED') || err.message.includes('ALREADY_EXISTS') || err.message.includes('already exists') || err.message.includes('409') || err.message.includes('412')) {
         try { await refreshVotes(season); } catch (_) {}
