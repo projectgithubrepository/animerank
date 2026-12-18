@@ -1,23 +1,18 @@
 # AnimeRank
 
-AnimeRank é uma votação comunitária para escolher o melhor anime da temporada.
+AnimeRank é uma votação comunitária independente para escolher o melhor anime da temporada.
 
 ## Funcionalidades
-- Catálogo completo da temporada atual via [Tenrai](https://api.tenrai.org/v1), API pública gratuita compatível com o esquema Jikan v4 e catálogo MyAnimeList. A integração percorre as páginas do catálogo e exibe capas e links para detalhes.
-- Voto por usuário anônimo Firebase, persistido no Cloud Firestore.
-- Um voto por usuário e temporada: o ID do documento é `{ano-estação}_{uid}` e a gravação usa precondição atômica `exists: false`.
-- Ranking calculado a partir dos votos persistidos.
+- Catálogo da temporada atual via Tenrai, compatível com o esquema Jikan v4/MyAnimeList, com capas e links para detalhes.
+- Votação anônima com persistência compartilhada no Vercel Blob, conectado diretamente ao projeto Vercel do AnimeRank.
+- Um voto por navegador e temporada: a API emite um cookie HttpOnly e grava cada voto em um caminho determinístico, usando a criação sem sobrescrita do Blob como trava contra duplicidade.
+- Ranking público calculado a partir dos votos persistidos no armazenamento.
 - Layout responsivo para desktop e celular.
 
-## Configuração do Firebase
-O projeto usa o Firebase existente `animerank-a7bed`. No Console Firebase:
-1. Authentication → Sign-in method → habilite **Anonymous**.
-2. Firestore Database → Rules → publique as regras de `firestore.rules` (ou execute `firebase deploy --only firestore:rules` com Firebase CLI autenticado).
-3. Confirme que o banco Firestore padrão está criado.
-
-As regras permitem leitura pública do placar, criação autenticada de um único documento por UID e temporada, e bloqueiam atualização/exclusão de votos. O aplicativo exibe erro explícito se o Firebase negar leitura ou gravação; não simula votos.
+## Persistência e privacidade
+O projeto não usa Firebase nem exige conta externa. O armazenamento é provisionado no próprio Vercel. O identificador aleatório do navegador é mantido em cookie HttpOnly; apenas o hash SHA-256 desse identificador aparece no caminho do objeto. O conteúdo do voto contém temporada, ID e título do anime, capa e data, sem dados pessoais. Limpar os cookies permite criar uma nova identidade anônima; portanto, o controle é por navegador, não uma verificação de identidade civil.
 
 ## Desenvolvimento
-`npm ci`, `npm start`, `npm test -- --watchAll=false`, `npm run build`.
+`npm install`, `npm start`, `npm test -- --watchAll=false`, `npm run build`.
 
-O workflow GitHub Actions executa testes, build e um smoke E2E no domínio de produção. O E2E registra um voto real de conta anônima de teste e confirma que o segundo voto é bloqueado.
+O workflow executa testes e build a cada push em `master`. O smoke E2E de produção é disparado manualmente depois que o deploy da Vercel terminar, e confirma catálogo, gravação, atualização do ranking e rejeição de um segundo POST usando o mesmo cookie.
