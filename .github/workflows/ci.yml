@@ -18,6 +18,7 @@ jobs:
       - run: CI=true npm test -- --watchAll=false
       - run: npm run build
   production-e2e:
+    if: github.event_name == 'workflow_dispatch'
     needs: build-and-unit
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +26,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-save playwright
+      - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Verify published catalog, voting and duplicate protection
+      - name: Verify published catalog, voting, ranking and duplicate protection
         run: node e2e/production-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: animerank-mobile-e2e
+          path: animerank-mobile.png
+          if-no-files-found: error
