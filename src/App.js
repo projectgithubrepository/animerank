@@ -135,10 +135,7 @@ function App() {
       setLoading(true);
       setError('');
       try {
-        const [seasonResponse, auth] = await Promise.all([
-          loadSeasonCatalog(),
-          getIdentity(),
-        ]);
+        const seasonResponse = await loadSeasonCatalog();
         if (!active) return;
         const currentSeason = seasonResponse.data?.[0]?.season
           ? { year: seasonResponse.data[0].year, season: seasonResponse.data[0].season }
@@ -146,15 +143,22 @@ function App() {
         const seasonId = currentSeason ? `${currentSeason.year}-${currentSeason.season}` : 'current';
         setSeason(seasonId);
         setSeasonTitle(seasonLabel(currentSeason));
-        setIdentity(auth);
         const list = (seasonResponse.data || []).filter(item => item.mal_id && item.title)
           .sort((a, b) => (b.members || 0) - (a.members || 0));
         setAnimes(list);
-        await refreshVotes(seasonId);
+        try {
+          const auth = await getIdentity();
+          if (active) setIdentity(auth);
+        } catch (authError) {
+          if (active) setError(`Login de votação indisponível: ${authError.message}. O catálogo continua disponível.`);
+        }
+        try {
+          await refreshVotes(seasonId);
+        } catch (voteError) {
+          if (active) setError(`Ranking indisponível: ${voteError.message}. Verifique a configuração do Firestore.`);
+        }
       } catch (err) {
-        if (active) setError(err.message.includes('403') || err.message.includes('PERMISSION_DENIED')
-          ? 'O banco de votação recusou o acesso. Verifique as regras do Firestore e habilite autenticação anônima no Firebase.'
-          : `Não foi possível carregar os dados: ${err.message}`);
+        if (active) setError(`Não foi possível carregar o catálogo Tenrai: ${err.message}`);
       } finally {
         if (active) setLoading(false);
       }
