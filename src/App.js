@@ -57,6 +57,19 @@ async function getIdentity() {
   return identity;
 }
 
+async function loadSeasonCatalog() {
+  const base = 'https://api.tenrai.org/v1/seasons/now?sfw&limit=25';
+  const first = await fetch(base).then(responseJson);
+  const lastPage = Math.min(Number(first.pagination?.last_visible_page || 1), 20);
+  const data = [...(first.data || [])];
+  for (let page = 2; page <= lastPage; page += 1) {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const next = await fetch(`${base}&page=${page}`).then(responseJson);
+    data.push(...(next.data || []));
+  }
+  return { ...first, data };
+}
+
 async function loadVotes(season) {
   const response = await fetch(`${FIRESTORE}/votes?pageSize=1000`);
   const payload = await responseJson(response);
@@ -123,7 +136,7 @@ function App() {
       setError('');
       try {
         const [seasonResponse, auth] = await Promise.all([
-          fetch('https://api.jikan.moe/v4/seasons/now?sfw').then(responseJson),
+          loadSeasonCatalog(),
           getIdentity(),
         ]);
         if (!active) return;
@@ -216,7 +229,7 @@ function App() {
 
         <section className="section-head">
           <div><p className="eyebrow">TEMPORADA EM DESTAQUE</p><h2>Explore os animes</h2></div>
-          <div className="section-meta"><span className="status-dot" /> DADOS VIA JIKAN / MYANIMELIST</div>
+          <div className="section-meta"><span className="status-dot" /> CATÁLOGO TENRAI / MYANIMELIST</div>
         </section>
 
         <div className="toolbar">

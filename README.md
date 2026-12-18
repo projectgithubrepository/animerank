@@ -3,7 +3,7 @@
 AnimeRank é uma votação comunitária para escolher o melhor anime da temporada.
 
 ## Funcionalidades
-- Catálogo da temporada atual pela API pública Jikan (compatível com MyAnimeList), com capas, sinopse curta/metadados e links para detalhes.
+- Catálogo completo da temporada atual via [Tenrai](https://api.tenrai.org/v1), API pública gratuita compatível com o esquema Jikan v4 e catálogo MyAnimeList. A integração percorre as páginas do catálogo e exibe capas e links para detalhes.
 - Voto por usuário anônimo Firebase, persistido no Cloud Firestore.
 - Um voto por usuário e temporada: o ID do documento é `{ano-estação}_{uid}` e a gravação usa precondição atômica `exists: false`.
 - Ranking calculado a partir dos votos persistidos.
