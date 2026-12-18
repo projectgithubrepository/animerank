@@ -26,6 +26,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
+      - run: npm install --no-audit --no-fund --no-save playwright
       - run: npx playwright install --with-deps chromium
       - name: Verify published catalog, voting, ranking and duplicate protection
         run: node e2e/production-smoke.cjs
