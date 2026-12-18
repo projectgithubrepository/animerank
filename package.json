@@ -11,7 +11,7 @@
     "react-dom": "^18.0.0",
     "react-scripts": "5.0.1",
     "web-vitals": "^2.1.0",
-    "@vercel/blob": "^1.1.1"
+    "@vercel/blob": "^2.9.0"
   },
   "scripts": {
     "start": "react-scripts start",
