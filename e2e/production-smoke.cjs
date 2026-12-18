@@ -21,6 +21,8 @@ const { chromium } = require('playwright');
     await page.getByRole('status').waitFor({ timeout: 30000 });
     await page.getByRole('tab', { name: /Ranking/ }).click();
     await page.getByText('Ranking da comunidade').waitFor();
+    const rankedVote = page.locator('.anime-card').filter({ has: page.locator('h3', { hasText: title }) }).first();
+    await rankedVote.locator('.vote-pill').waitFor({ timeout: 30000 });
     const duplicate = await page.evaluate(async ({ season, animeId, title }) => {
       const response = await fetch('/api/votes', {
         method: 'POST',
