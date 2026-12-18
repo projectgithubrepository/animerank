@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 
 beforeEach(() => {
@@ -29,6 +29,6 @@ test('renders AnimeRank and loads the current season catalog', async () => {
 test('switches to the community ranking', async () => {
   render(<App />);
   await screen.findByText('Teste Anime');
-  screen.getByRole('tab', { name: /Ranking/i }).click();
-  expect(screen.getByText('Ranking da comunidade')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: /Ranking/i }));
+  expect(await screen.findByText('Ranking da comunidade')).toBeInTheDocument();
 });
