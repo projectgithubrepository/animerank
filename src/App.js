@@ -275,7 +275,7 @@ function App() {
             {!filtered.length && <div className="empty-state">Nenhum anime encontrado para essa busca.</div>}
           </>
         )}
-        <footer className="footer"><span>ANIMERANK © {new Date().getFullYear()}</span><span>Dados de catálogo fornecidos por Jikan · MyAnimeList</span></footer>
+        <footer className="footer"><span>ANIMERANK © {new Date().getFullYear()}</span><span>Dados de catálogo fornecidos por Tenrai · MyAnimeList</span></footer>
       </main>
     </div>
   );
