@@ -3,7 +3,7 @@ import { list, put } from '@vercel/blob';
 
 const COOKIE = 'animerank_voter';
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
-const SEASON_RE = /^\\d{4}-(winter|spring|summer|fall)$/;
+const SEASON_RE = /^\d{4}-(winter|spring|summer|fall)$/;
 
 function readCookie(req) {
   const raw = req.headers.cookie || '';
@@ -38,7 +38,7 @@ async function readSeasonVotes(season, currentVoterKey) {
       if (!response.ok) throw new Error(`Não foi possível ler um voto armazenado (HTTP ${response.status}).`);
       const vote = await response.json();
       votes.push({
-        id: blob.pathname.split('/').pop().replace(/\\.json$/, ''),
+        id: blob.pathname.split('/').pop().replace(/\.json$/, ''),
         season: vote.season,
         animeId: String(vote.animeId),
         title: vote.title,
@@ -73,7 +73,7 @@ export default async function handler(req, res) {
     const animeId = String(body.animeId || '');
     const title = String(body.title || '').trim().slice(0, 200);
     const image = typeof body.image === 'string' && body.image.startsWith('https://') ? body.image.slice(0, 1000) : '';
-    if (!validSeason(season) || !/^\\d+$/.test(animeId) || !title) {
+    if (!validSeason(season) || !/^\d+$/.test(animeId) || !title) {
       return res.status(400).json({ error: 'Dados do voto inválidos.' });
     }
     const pathname = `votes/${season}/${key}.json`;
