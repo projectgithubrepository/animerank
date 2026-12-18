@@ -1,60 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './App.css';
 
-const FIREBASE_KEY = 'AIzaSyC2DJkXr2BovUnOaXHdOVkmqHAJb2gRQ1o';
-const FIREBASE_PROJECT = 'animerank-a7bed';
-const FIRESTORE = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents`;
-const AUTH_KEY = 'animerank.auth.v1';
-const SEASON_KEY = 'animerank.season.v1';
-
-function readField(value) {
-  if (!value) return '';
-  return value.stringValue ?? value.integerValue ?? value.doubleValue ?? '';
-}
-
-function decodeVote(doc) {
-  const fields = doc.fields || {};
-  return {
-    id: doc.name.split('/').pop(),
-    season: readField(fields.season),
-    animeId: String(readField(fields.animeId)),
-    title: readField(fields.title),
-    image: readField(fields.image),
-  };
-}
-
 async function responseJson(response) {
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = payload.error?.message || payload.error?.status || `HTTP ${response.status}`;
-    throw new Error(message);
-  }
+  if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
   return payload;
-}
-
-async function getIdentity() {
-  const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-  if (saved?.idToken && saved.expiresAt > Date.now() + 60000) return saved;
-  if (saved?.refreshToken) {
-    const refresh = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: saved.refreshToken }),
-    }).then(responseJson).catch(() => null);
-    if (refresh?.id_token) {
-      const next = { idToken: refresh.id_token, refreshToken: refresh.refresh_token, uid: refresh.user_id, expiresAt: Date.now() + Number(refresh.expires_in || 3600) * 1000 };
-      localStorage.setItem(AUTH_KEY, JSON.stringify(next));
-      return next;
-    }
-  }
-  const created = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FIREBASE_KEY}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ returnSecureToken: true }),
-  }).then(responseJson);
-  const identity = { idToken: created.idToken, refreshToken: created.refreshToken, uid: created.localId, expiresAt: Date.now() + Number(created.expiresIn || 3600) * 1000 };
-  localStorage.setItem(AUTH_KEY, JSON.stringify(identity));
-  return identity;
 }
 
 async function loadSeasonCatalog() {
@@ -71,37 +21,25 @@ async function loadSeasonCatalog() {
 }
 
 async function loadVotes(season) {
-  const response = await fetch(`${FIRESTORE}/votes?pageSize=1000`);
+  const response = await fetch(`/api/votes?season=${encodeURIComponent(season)}`, { credentials: 'same-origin' });
   const payload = await responseJson(response);
-  return (payload.documents || []).map(decodeVote).filter(vote => vote.season === season);
+  return payload.votes || [];
 }
 
-async function castVote(anime, season, identity) {
-  const documentId = `${season}_${identity.uid}`;
-  const name = `${FIRESTORE}/votes/${documentId}`;
-  const response = await fetch(`${FIRESTORE}:commit`, {
+async function castVote(anime, season) {
+  const response = await fetch('/api/votes', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${identity.idToken}` },
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      writes: [{
-        update: {
-          name,
-          fields: {
-            season: { stringValue: season },
-            animeId: { stringValue: String(anime.mal_id) },
-            title: { stringValue: anime.title },
-            image: { stringValue: anime.images?.webp?.image_url || anime.images?.jpg?.image_url || '' },
-            createdAt: { timestampValue: new Date().toISOString() },
-          },
-        },
-        currentDocument: { exists: false },
-      }],
+      season,
+      animeId: String(anime.mal_id),
+      title: anime.title,
+      image: anime.images?.webp?.image_url || anime.images?.jpg?.image_url || '',
     }),
   });
-  if (response.status === 409 || response.status === 412) {
-    throw new Error('Você já votou nesta temporada. Um voto por pessoa.');
-  }
-  await responseJson(response);
+  if (response.status === 409) throw new Error('ALREADY_VOTED');
+  return responseJson(response);
 }
 
 function seasonLabel(season) {
@@ -113,7 +51,6 @@ function seasonLabel(season) {
 function App() {
   const [animes, setAnimes] = useState([]);
   const [votes, setVotes] = useState([]);
-  const [identity, setIdentity] = useState(null);
   const [season, setSeason] = useState('');
   const [seasonTitle, setSeasonTitle] = useState('Temporada atual');
   const [query, setQuery] = useState('');
@@ -147,15 +84,9 @@ function App() {
           .sort((a, b) => (b.members || 0) - (a.members || 0));
         setAnimes(list);
         try {
-          const auth = await getIdentity();
-          if (active) setIdentity(auth);
-        } catch (authError) {
-          if (active) setError(`Login de votação indisponível: ${authError.message}. O catálogo continua disponível.`);
-        }
-        try {
           await refreshVotes(seasonId);
         } catch (voteError) {
-          if (active) setError(`Ranking indisponível: ${voteError.message}. Verifique a configuração do Firestore.`);
+          if (active) setError(`Ranking indisponível: ${voteError.message}. Verifique o serviço de votação.`);
         }
       } catch (err) {
         if (active) setError(`Não foi possível carregar o catálogo Tenrai: ${err.message}`);
@@ -180,28 +111,26 @@ function App() {
     anime.title.toLowerCase().includes(query.toLowerCase()) ||
     (anime.title_english || '').toLowerCase().includes(query.toLowerCase())), [ranked, query]);
 
-  const alreadyVoted = Boolean(identity && votes.some(vote => vote.id === `${season}_${identity.uid}`));
+  const alreadyVoted = votes.some(vote => vote.mine);
 
   async function handleVote(anime) {
-    if (alreadyVoted || voting || !identity) return;
+    if (alreadyVoted || voting) return;
     setVoting(true);
     setNotice('');
     setError('');
     try {
-      await castVote(anime, season, identity);
+      await castVote(anime, season);
       const updated = await refreshVotes(season);
       setNotice(`Voto confirmado para “${anime.title}”. Obrigado por participar!`);
       setActiveTab('ranking');
-      if (updated.some(vote => vote.id === `${season}_${identity.uid}`)) {
-        localStorage.setItem(SEASON_KEY, season);
-      }
+      if (updated.some(vote => vote.mine)) setActiveTab('ranking');
     } catch (err) {
-      if (err.message.includes('ALREADY_EXISTS') || err.message.includes('already exists') || err.message.includes('409') || err.message.includes('412')) {
+      if (err.message.includes('ALREADY_VOTED') || err.message.includes('ALREADY_EXISTS') || err.message.includes('already exists') || err.message.includes('409') || err.message.includes('412')) {
         try { await refreshVotes(season); } catch (_) {}
         setNotice('Seu voto desta temporada já foi registrado. Não é possível votar novamente.');
       } else {
         setError(err.message.includes('PERMISSION_DENIED') || err.message.includes('403')
-          ? 'O Firebase bloqueou a gravação. Publique as regras de firestore.rules e habilite login anônimo.'
+          ? 'O serviço de votação bloqueou a gravação.'
           : `Não foi possível registrar o voto: ${err.message}`);
       }
     } finally {
@@ -267,7 +196,7 @@ function App() {
                       <div className="card-meta"><span>★ {anime.score || '—'}</span><span>{anime.members ? `${(anime.members / 1000).toFixed(0)}k membros` : 'Novo lançamento'}</span></div>
                       <div className="card-actions">
                         <a href={anime.url} target="_blank" rel="noreferrer">Ver detalhes ↗</a>
-                        <button data-testid={`vote-${anime.mal_id}`} onClick={() => handleVote(anime)} disabled={alreadyVoted || voting || !identity}>
+                        <button data-testid={`vote-${anime.mal_id}`} onClick={() => handleVote(anime)} disabled={alreadyVoted || voting} data-season={season} data-anime-id={anime.mal_id}>
                           {alreadyVoted ? 'Voto enviado' : voting ? 'Enviando...' : 'Votar ↗'}
                         </button>
                       </div>
