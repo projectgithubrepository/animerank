@@ -2,6 +2,20 @@ const { chromium } = require('playwright');
 
 (async () => {
   const baseURL = process.env.BASE_URL || 'https://animerank.vercel.app';
+  const readinessDeadline = Date.now() + 8 * 60 * 1000;
+  let ready = false;
+  while (Date.now() < readinessDeadline) {
+    try {
+      const response = await fetch(`${baseURL}/api/votes?season=2026-fall`, { headers: { Accept: 'application/json' } });
+      const type = response.headers.get('content-type') || '';
+      if (response.ok && type.includes('application/json')) {
+        const payload = await response.json();
+        if (Array.isArray(payload.votes)) { ready = true; break; }
+      }
+    } catch (_) {}
+    await new Promise(resolve => setTimeout(resolve, 10000));
+  }
+  if (!ready) throw new Error('O deploy de produção não publicou a API de votos em até 8 minutos.');
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
