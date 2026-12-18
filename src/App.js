@@ -120,7 +120,7 @@ function App() {
     setError('');
     try {
       await castVote(anime, season);
-      const updated = await refreshVotes(season);
+      await refreshVotes(season);
       setNotice(`Voto confirmado para “${anime.title}”. Obrigado por participar!`);
       setActiveTab('ranking');
     } catch (err) {
